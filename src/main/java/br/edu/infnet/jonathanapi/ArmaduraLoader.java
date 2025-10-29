@@ -10,7 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import br.edu.infnet.jonathanapi.model.domain.Armadura;
-import br.edu.infnet.jonathanapi.model.domain.service.ArmaduraService;
+import br.edu.infnet.jonathanapi.model.service.ArmaduraService;
 
 @Component
 @Order(2)

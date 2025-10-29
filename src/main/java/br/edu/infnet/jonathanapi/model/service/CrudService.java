@@ -1,4 +1,4 @@
-package br.edu.infnet.jonathanapi.interfaces;
+package br.edu.infnet.jonathanapi.model.service;
 
 import java.util.List;
 

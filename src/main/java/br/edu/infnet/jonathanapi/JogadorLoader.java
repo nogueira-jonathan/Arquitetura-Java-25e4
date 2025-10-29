@@ -6,15 +6,16 @@ import java.util.Collection;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import br.edu.infnet.jonathanapi.model.domain.Jogador;
-import br.edu.infnet.jonathanapi.model.domain.Personagem;
-import br.edu.infnet.jonathanapi.model.domain.service.JogadorService;
+import br.edu.infnet.jonathanapi.model.service.JogadorService;
 
 @Component
+@Order(4)
 public class JogadorLoader implements ApplicationRunner {
-
+	
 	private final JogadorService jogadorService;
 	
 	public JogadorLoader(JogadorService jogadorService) {
@@ -23,7 +24,7 @@ public class JogadorLoader implements ApplicationRunner {
 	
 	@Override
 	public void run(ApplicationArguments args) throws Exception {
-		FileReader arquivo = new FileReader ("personagens_listagem.txt");
+		FileReader arquivo = new FileReader("personagens_listagem.txt");
 		BufferedReader leitura = new BufferedReader(arquivo);
 		
 		String linha = leitura.readLine();
@@ -40,18 +41,21 @@ public class JogadorLoader implements ApplicationRunner {
 			jogador.setConstituicao(Integer.valueOf(campos[3]));
 			jogador.setAgilidade(Integer.valueOf(campos[4]));
 			jogador.setDestreza(Integer.valueOf(campos[5]));
+			jogador.setNivel(1);
+			jogador.setVidaMaxima(Integer.valueOf(campos[1]));
+			jogador.setMana(100);
+			jogador.setManaMaxima(100);
+			jogador.setPoçõesRestantes(3);
 			
-			jogadorService.incluir((Jogador) jogador);						
+			jogadorService.incluir(jogador);
 			
 			linha = leitura.readLine();
-			
 		}
 		
+		System.out.println("\n=== Jogadores carregados ===");
 		Collection<Jogador> jogadores = jogadorService.obterLista();
 		jogadores.forEach(System.out::println);
 		
-		
 		leitura.close();
 	}
-
 }

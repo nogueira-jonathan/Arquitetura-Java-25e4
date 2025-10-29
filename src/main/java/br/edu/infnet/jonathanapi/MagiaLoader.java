@@ -10,7 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import br.edu.infnet.jonathanapi.model.domain.Magia;
-import br.edu.infnet.jonathanapi.model.domain.service.MagiaService;
+import br.edu.infnet.jonathanapi.model.service.MagiaService;
 
 @Component
 @Order(3)
