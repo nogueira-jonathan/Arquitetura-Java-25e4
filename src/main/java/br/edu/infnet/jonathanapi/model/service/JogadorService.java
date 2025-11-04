@@ -3,12 +3,15 @@ package br.edu.infnet.jonathanapi.model.service;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import br.edu.infnet.jonathanapi.exceptions.*;
 import br.edu.infnet.jonathanapi.model.domain.Arma;
 import br.edu.infnet.jonathanapi.model.domain.Armadura;
 import br.edu.infnet.jonathanapi.model.domain.Jogador;
+import br.edu.infnet.jonathanapi.model.domain.Magia;
 import br.edu.infnet.jonathanapi.model.repository.JogadorRepository;
+import br.edu.infnet.jonathanapi.model.repository.MagiaRepository;
 
 @Service
 public class JogadorService {
@@ -16,15 +19,19 @@ public class JogadorService {
 	private final JogadorRepository jogadorRepository;
 	private final ArmaService armaService;
 	private final ArmaduraService armaduraService;
+	private final MagiaRepository magiaRepository;
 	
 	public JogadorService(JogadorRepository jogadorRepository, 
 	                      ArmaService armaService,
-	                      ArmaduraService armaduraService) {
+	                      ArmaduraService armaduraService,
+	                      MagiaRepository magiaRepository) {
 		this.jogadorRepository = jogadorRepository;
 		this.armaService = armaService;
 		this.armaduraService = armaduraService;
+		this.magiaRepository = magiaRepository;
 	}
 	
+	@Transactional
 	public Jogador incluir(Jogador jogador) {
 		validarJogador(jogador);
 		return jogadorRepository.save(jogador);
@@ -43,6 +50,107 @@ public class JogadorService {
 			.orElseThrow(() -> new ResourceNotFoundException("Jogador", id));
 	}
 	
+	public Jogador carregarComMagias(Integer jogadorId) {
+		Jogador jogador = obterPorId(jogadorId);
+		List<Magia> magias = magiaRepository.findByJogadorId(jogadorId);
+		jogador.setMagias(magias);
+		return jogador;
+	}
+	
+	@Transactional
+	public Jogador aprenderMagia(Integer jogadorId, Magia magia) {
+		Jogador jogador = obterPorId(jogadorId);
+		
+		List<Magia> magiasJogador = magiaRepository.findByJogadorId(jogadorId);
+		boolean jaConhece = magiasJogador.stream()
+			.anyMatch(m -> m.getNome().equalsIgnoreCase(magia.getNome()));
+		
+		if (jaConhece) {
+			throw new ResourceAlreadyExistsException("O jogador já conhece a magia: " + magia.getNome());
+		}
+		
+		jogador.aprenderMagia(magia);
+		magiaRepository.save(magia);
+		return jogadorRepository.save(jogador);
+	}
+	
+	@Transactional
+	public Jogador esquecerMagia(Integer jogadorId, Integer magiaId) {
+		Jogador jogador = obterPorId(jogadorId);
+		Magia magia = magiaRepository.findById(magiaId)
+			.orElseThrow(() -> new ResourceNotFoundException("Magia", magiaId));
+		
+		if (magia.getJogador() == null || !magia.getJogador().getId().equals(jogadorId)) {
+			throw new InvalidOperationException("Esta magia não pertence a este jogador");
+		}
+		
+		jogador.esquecerMagia(magia);
+		magiaRepository.delete(magia);
+		return jogadorRepository.save(jogador);
+	}
+	
+	public List<Magia> listarMagias(Integer jogadorId) {
+		obterPorId(jogadorId);
+		List<Magia> magias = magiaRepository.findByJogadorId(jogadorId);
+		
+		if (magias.isEmpty()) {
+			throw new ResourceNotFoundException("Nenhuma magia encontrada para o jogador com ID: " + jogadorId);
+		}
+		
+		return magias;
+	}
+
+	public List<Magia> listarMagiasPorRank(Integer jogadorId, String rank) {
+		obterPorId(jogadorId);
+		List<Magia> magias = magiaRepository.findByJogadorIdAndRank(jogadorId, rank.toUpperCase());
+		
+		if (magias.isEmpty()) {
+			throw new ResourceNotFoundException("Nenhuma magia rank " + rank + " encontrada para este jogador");
+		}
+		
+		return magias;
+	}
+	
+	public List<Magia> listarMagiasOrdenadaPorCusto(Integer jogadorId) {
+		obterPorId(jogadorId);
+		return magiaRepository.findByJogadorIdOrderByCustoManaAsc(jogadorId);
+	}
+
+	public Long contarMagias(Integer jogadorId) {
+		obterPorId(jogadorId);
+		return magiaRepository.countByJogadorId(jogadorId);
+	}
+
+	public boolean podeUsarMagia(Integer jogadorId, Integer magiaId) {
+		Jogador jogador = obterPorId(jogadorId);
+		Magia magia = magiaRepository.findById(magiaId)
+			.orElseThrow(() -> new ResourceNotFoundException("Magia", magiaId));
+		
+		if (magia.getJogador() == null || !magia.getJogador().getId().equals(jogadorId)) {
+			throw new InvalidOperationException("Esta magia não pertence a este jogador");
+		}
+		
+		return jogador.getMana() >= magia.getCustoMana();
+	}
+	
+	@Transactional
+	public Jogador usarMagia(Integer jogadorId, Integer magiaId) {
+		Jogador jogador = obterPorId(jogadorId);
+		Magia magia = magiaRepository.findById(magiaId)
+			.orElseThrow(() -> new ResourceNotFoundException("Magia", magiaId));
+		
+		if (magia.getJogador() == null || !magia.getJogador().getId().equals(jogadorId)) {
+			throw new InvalidOperationException("Esta magia não pertence a este jogador");
+		}
+		
+		if (jogador.getMana() < magia.getCustoMana()) {
+			throw new InsufficientResourceException("mana", magia.getCustoMana(), jogador.getMana());
+		}
+		
+		jogador.setMana(jogador.getMana() - magia.getCustoMana());
+		return jogadorRepository.save(jogador);
+	}
+	
 	public List<Jogador> obterPorNivel(int nivel) {
 		validarNivel(nivel);
 		List<Jogador> jogadores = jogadorRepository.findAll().stream()
@@ -55,6 +163,7 @@ public class JogadorService {
 		return jogadores;
 	}
 	
+	@Transactional
 	public Jogador alterar(Integer id, Jogador jogador) {
 		obterPorId(id);
 		validarJogador(jogador);
@@ -62,11 +171,13 @@ public class JogadorService {
 		return jogadorRepository.save(jogador);
 	}
 	
+	@Transactional
 	public void excluir(Integer id) {
 		obterPorId(id);
 		jogadorRepository.deleteById(id);
 	}
 	
+	@Transactional
 	public Jogador equiparArma(Integer jogadorId, Integer armaId) {
 		Jogador jogador = obterPorId(jogadorId);
 		Arma arma = armaService.obterPorId(armaId);
@@ -79,6 +190,7 @@ public class JogadorService {
 		return jogadorRepository.save(jogador);
 	}
 	
+	@Transactional
 	public Jogador desequiparArma(Integer jogadorId) {
 		Jogador jogador = obterPorId(jogadorId);
 		
@@ -101,6 +213,7 @@ public class JogadorService {
 		return arma;
 	}
 	
+	@Transactional
 	public Jogador equiparArmadura(Integer jogadorId, Integer armaduraId) {
 		Jogador jogador = obterPorId(jogadorId);
 		Armadura armadura = armaduraService.obterPorId(armaduraId);
@@ -113,6 +226,7 @@ public class JogadorService {
 		return jogadorRepository.save(jogador);
 	}
 	
+	@Transactional
 	public Jogador desequiparArmadura(Integer jogadorId) {
 		Jogador jogador = obterPorId(jogadorId);
 		
@@ -135,6 +249,7 @@ public class JogadorService {
 		return armadura;
 	}
 	
+	@Transactional
 	public Jogador recuperarMana(Integer jogadorId, int quantidade) {
 		validarQuantidade(quantidade);
 		Jogador jogador = obterPorId(jogadorId);
@@ -142,6 +257,7 @@ public class JogadorService {
 		return jogadorRepository.save(jogador);
 	}
 	
+	@Transactional
 	public Jogador regenerarManaPassivamente(Integer jogadorId) {
 		Jogador jogador = obterPorId(jogadorId);
 		jogador.regenerarManaPassivamente();
@@ -160,7 +276,6 @@ public class JogadorService {
 			.findFirst()
 			.orElse(null);
 	}
-	
 	
 	private void validarJogador(Jogador jogador) {
 		if (jogador == null) {

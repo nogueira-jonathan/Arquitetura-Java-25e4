@@ -48,6 +48,107 @@ public class ArmaService {
 		armaRepository.deleteById(id);
 	}
 	
+	public List<Arma> obterArmasPorCategoria(String categoria) {
+		validarCategoria(categoria);
+		List<Arma> armas = armaRepository.findAll().stream()
+			.filter(a -> a.getCategoria() != null && 
+			            a.getCategoria().equalsIgnoreCase(categoria))
+			.toList();
+		
+		if (armas.isEmpty()) {
+			throw new ResourceNotFoundException("Arma", "categoria", categoria);
+		}
+		return armas;
+	}
+	
+	public List<Arma> obterArmasComDanoMinimo(int danoMinimo) {
+		if (danoMinimo < 0) {
+			throw new InvalidDataException("danoMinimo", "não pode ser negativo");
+		}
+		
+		List<Arma> armas = armaRepository.findAll().stream()
+			.filter(a -> a.getDano() >= danoMinimo)
+			.toList();
+		
+		if (armas.isEmpty()) {
+			throw new ResourceNotFoundException(
+				String.format("Nenhuma arma com dano mínimo de %d encontrada", danoMinimo));
+		}
+		return armas;
+	}
+	
+	public List<Arma> obterArmasPorIntervaloDano(int danoMinimo, int danoMaximo) {
+		if (danoMinimo < 0 || danoMaximo < 0) {
+			throw new InvalidDataException("dano", "não pode ser negativo");
+		}
+		if (danoMinimo > danoMaximo) {
+			throw new InvalidDataException("danoMinimo", 
+				"não pode ser maior que danoMaximo");
+		}
+		
+		List<Arma> armas = armaRepository.findAll().stream()
+			.filter(a -> a.getDano() >= danoMinimo && a.getDano() <= danoMaximo)
+			.toList();
+		
+		if (armas.isEmpty()) {
+			throw new ResourceNotFoundException(
+				String.format("Nenhuma arma com dano entre %d e %d encontrada", 
+					danoMinimo, danoMaximo));
+		}
+		return armas;
+	}
+	
+	public List<Arma> obterArmasMaisPoderosas(int limite) {
+		if (limite <= 0) {
+			throw new InvalidDataException("limite", "deve ser maior que 0");
+		}
+		
+		return armaRepository.findAll().stream()
+			.sorted((a1, a2) -> Integer.compare(a2.getDano(), a1.getDano()))
+			.limit(limite)
+			.toList();
+	}
+	
+	public List<Arma> buscarPorNome(String nome) {
+		if (nome == null || nome.trim().isEmpty()) {
+			throw new InvalidDataException("nome", "não pode ser vazio");
+		}
+		
+		List<Arma> armas = armaRepository.findAll().stream()
+			.filter(a -> a.getNome().toLowerCase().contains(nome.toLowerCase()))
+			.toList();
+		
+		if (armas.isEmpty()) {
+			throw new ResourceNotFoundException("Arma", "nome contendo", nome);
+		}
+		return armas;
+	}
+	
+	public double calcularDanoMedio() {
+		List<Arma> armas = armaRepository.findAll();
+		if (armas.isEmpty()) {
+			return 0.0;
+		}
+		return armas.stream()
+			.mapToInt(Arma::getDano)
+			.average()
+			.orElse(0.0);
+	}
+	
+	public Arma obterArmaMaisPoderosa() {
+		return armaRepository.findAll().stream()
+			.max((a1, a2) -> Integer.compare(a1.getDano(), a2.getDano()))
+			.orElseThrow(() -> new ResourceNotFoundException(
+				"Nenhuma arma cadastrada no sistema"));
+	}
+	
+	public Arma obterArmaMaisFraca() {
+		return armaRepository.findAll().stream()
+			.min((a1, a2) -> Integer.compare(a1.getDano(), a2.getDano()))
+			.orElseThrow(() -> new ResourceNotFoundException(
+				"Nenhuma arma cadastrada no sistema"));
+	}
+	
 	private void validarArma(Arma arma) {
 		if (arma == null) {
 			throw new InvalidDataException("Arma não pode ser nula");
@@ -63,6 +164,18 @@ public class ArmaService {
 		}
 		if (arma.getDano() > 9999) {
 			throw new InvalidDataException("dano", "não pode ser maior que 9999");
+		}
+	}
+	
+	private void validarCategoria(String categoria) {
+		if (categoria == null || categoria.trim().isEmpty()) {
+			throw new InvalidDataException("categoria", "não pode ser vazia");
+		}
+		
+		List<String> categoriasValidas = List.of("leve", "pesada", "média", "media");
+		if (!categoriasValidas.contains(categoria.toLowerCase())) {
+			throw new InvalidDataException("categoria", 
+				"deve ser: leve, média ou pesada");
 		}
 	}
 }
